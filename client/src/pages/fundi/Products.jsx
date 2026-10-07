@@ -9,14 +9,48 @@ const MAX_PHOTOS = 4;
 function PhotoGrid({ photos, onRemove, editable }) {
   const [currentIndex, setCurrentIndex] = useState(0);
   const [lightboxIndex, setLightboxIndex] = useState(null);
+  const [zoom, setZoom] = useState(1);
   
   if (photos.length === 0) return null;
 
   const nextPhoto = () => setCurrentIndex((i) => (i + 1) % photos.length);
   const prevPhoto = () => setCurrentIndex((i) => (i - 1 + photos.length) % photos.length);
   
-  const nextLightbox = () => setLightboxIndex((i) => (i + 1) % photos.length);
-  const prevLightbox = () => setLightboxIndex((i) => (i - 1 + photos.length) % photos.length);
+  const nextLightbox = () => {
+    setLightboxIndex((i) => (i + 1) % photos.length);
+    setZoom(1); // Reset zoom when changing photos
+  };
+  const prevLightbox = () => {
+    setLightboxIndex((i) => (i - 1 + photos.length) % photos.length);
+    setZoom(1); // Reset zoom when changing photos
+  };
+  
+  const handleZoomIn = () => setZoom(z => Math.min(z + 0.5, 3));
+  const handleZoomOut = () => setZoom(z => Math.max(z - 0.5, 1));
+  const handleResetZoom = () => setZoom(1);
+  
+  // Keyboard navigation in lightbox
+  useEffect(() => {
+    if (lightboxIndex === null) return;
+    
+    const handleKeyDown = (e) => {
+      if (e.key === 'Escape') {
+        setLightboxIndex(null);
+        setZoom(1);
+      } else if (e.key === 'ArrowRight') {
+        nextLightbox();
+      } else if (e.key === 'ArrowLeft') {
+        prevLightbox();
+      } else if (e.key === '+' || e.key === '=') {
+        handleZoomIn();
+      } else if (e.key === '-' || e.key === '_') {
+        handleZoomOut();
+      }
+    };
+    
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [lightboxIndex, zoom]);
 
   return (
     <>
@@ -78,21 +112,67 @@ function PhotoGrid({ photos, onRemove, editable }) {
 
       {lightboxIndex !== null && (
         <div 
-          className="fixed inset-0 bg-bark/95 z-50 flex items-center justify-center" 
-          onClick={() => setLightboxIndex(null)}
+          className="fixed inset-0 bg-black z-50 flex items-center justify-center" 
+          onClick={() => { setLightboxIndex(null); setZoom(1); }}
         >
-          {/* Main image container */}
-          <div className="relative w-full h-full flex items-center justify-center p-16" onClick={(e) => e.stopPropagation()}>
+          {/* Main image container - scrollable with zoom */}
+          <div 
+            className="relative w-full h-full overflow-auto flex items-center justify-center p-4"
+            onClick={(e) => e.stopPropagation()}
+            style={{ cursor: zoom > 1 ? 'move' : 'default' }}
+          >
             <img 
               src={photos[lightboxIndex]} 
-              className="max-w-full max-h-full object-contain rounded-2xl shadow-2xl"
+              className="object-contain transition-transform duration-200"
+              style={{
+                transform: `scale(${zoom})`,
+                maxWidth: zoom === 1 ? '100%' : 'none',
+                maxHeight: zoom === 1 ? '100%' : 'none',
+                width: zoom > 1 ? 'auto' : undefined,
+                height: zoom > 1 ? 'auto' : undefined,
+              }}
+              alt={`Photo ${lightboxIndex + 1}`}
             />
+          </div>
+          
+          {/* Top controls bar */}
+          <div className="fixed top-4 left-1/2 -translate-x-1/2 flex items-center gap-2 bg-white/90 backdrop-blur-sm rounded-full px-4 py-2 shadow-lg z-10">
+            {/* Zoom controls */}
+            <button
+              onClick={(e) => { e.stopPropagation(); handleZoomOut(); }}
+              disabled={zoom <= 1}
+              className="h-10 w-10 rounded-full bg-bark text-white text-xl font-bold flex items-center justify-center hover:bg-bark/80 transition-all disabled:opacity-30 disabled:cursor-not-allowed"
+              title="Zoom out"
+            >
+              −
+            </button>
+            <span className="text-sm font-bold text-bark min-w-[60px] text-center">
+              {Math.round(zoom * 100)}%
+            </span>
+            <button
+              onClick={(e) => { e.stopPropagation(); handleZoomIn(); }}
+              disabled={zoom >= 3}
+              className="h-10 w-10 rounded-full bg-bark text-white text-xl font-bold flex items-center justify-center hover:bg-bark/80 transition-all disabled:opacity-30 disabled:cursor-not-allowed"
+              title="Zoom in"
+            >
+              +
+            </button>
+            {zoom > 1 && (
+              <button
+                onClick={(e) => { e.stopPropagation(); handleResetZoom(); }}
+                className="ml-2 px-3 py-2 rounded-full bg-terracotta text-white text-xs font-bold hover:bg-terracotta/80 transition-all"
+                title="Reset zoom"
+              >
+                Reset
+              </button>
+            )}
           </div>
           
           {/* Close button */}
           <button
-            onClick={() => setLightboxIndex(null)}
+            onClick={() => { setLightboxIndex(null); setZoom(1); }}
             className="fixed top-4 right-4 h-12 w-12 rounded-full bg-white text-bark text-2xl font-bold flex items-center justify-center shadow-lg hover:bg-sand transition-all z-10"
+            title="Close"
           >
             ✕
           </button>
@@ -103,6 +183,7 @@ function PhotoGrid({ photos, onRemove, editable }) {
               <button
                 onClick={(e) => { e.stopPropagation(); prevLightbox(); }}
                 className="fixed left-4 top-1/2 -translate-y-1/2 h-14 w-14 rounded-full bg-white text-bark text-3xl font-bold flex items-center justify-center shadow-lg hover:bg-sand transition-all z-10"
+                title="Previous photo"
               >
                 ‹
               </button>
@@ -111,16 +192,44 @@ function PhotoGrid({ photos, onRemove, editable }) {
               <button
                 onClick={(e) => { e.stopPropagation(); nextLightbox(); }}
                 className="fixed right-4 top-1/2 -translate-y-1/2 h-14 w-14 rounded-full bg-white text-bark text-3xl font-bold flex items-center justify-center shadow-lg hover:bg-sand transition-all z-10"
+                title="Next photo"
               >
                 ›
               </button>
 
-              {/* Photo counter */}
-              <div className="fixed bottom-4 left-1/2 -translate-x-1/2 bg-white text-bark text-sm px-4 py-2 rounded-full shadow-lg font-bold">
-                {lightboxIndex + 1} / {photos.length}
+              {/* Photo counter and thumbnails */}
+              <div className="fixed bottom-4 left-1/2 -translate-x-1/2 flex flex-col items-center gap-2 z-10">
+                {/* Thumbnail strip */}
+                <div className="flex gap-2 overflow-x-auto max-w-[90vw] px-4 py-2 bg-white/90 backdrop-blur-sm rounded-full shadow-lg">
+                  {photos.map((photo, idx) => (
+                    <button
+                      key={idx}
+                      onClick={(e) => { e.stopPropagation(); setLightboxIndex(idx); setZoom(1); }}
+                      className={`flex-shrink-0 h-12 w-12 rounded-lg overflow-hidden border-2 transition-all ${
+                        idx === lightboxIndex ? 'border-terracotta scale-110' : 'border-transparent opacity-60 hover:opacity-100'
+                      }`}
+                    >
+                      <img src={photo} alt={`Thumbnail ${idx + 1}`} className="w-full h-full object-cover" />
+                    </button>
+                  ))}
+                </div>
+                {/* Counter */}
+                <div className="bg-white text-bark text-sm px-4 py-2 rounded-full shadow-lg font-bold">
+                  {lightboxIndex + 1} / {photos.length}
+                </div>
               </div>
             </>
           )}
+          
+          {/* Keyboard hint */}
+          <div className="fixed bottom-4 right-4 bg-white/90 backdrop-blur-sm text-bark text-xs px-3 py-2 rounded-lg shadow-lg">
+            <div className="font-bold mb-1">Keyboard shortcuts:</div>
+            <div className="space-y-0.5 text-[10px]">
+              <div>← → : Navigate photos</div>
+              <div>+ − : Zoom in/out</div>
+              <div>ESC : Close</div>
+            </div>
+          </div>
         </div>
       )}
     </>
