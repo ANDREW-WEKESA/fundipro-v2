@@ -9,32 +9,229 @@ function Stars({ rating }) {
   return <span className="text-terracotta">{"★".repeat(full)}<span className="opacity-20">{"★".repeat(5-full)}</span></span>;
 }
 
-function PhotoCarousel({ photos, title }) {
+function PhotoCarousel({ photos, title, itemId, slug, initialLikes, initialComments }) {
   const [idx, setIdx] = useState(0);
   const [lightbox, setLightbox] = useState(false);
+  const [zoom, setZoom] = useState(1);
+  const [likes, setLikes] = useState(initialLikes || 0);
+  const [hasLiked, setHasLiked] = useState(false);
+  const [comments, setComments] = useState(initialComments || []);
+  const [commentText, setCommentText] = useState("");
+  const [commentName, setCommentName] = useState("");
+  const [showComments, setShowComments] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  
   if (!photos || photos.length === 0) return (
     <div className="aspect-video rounded-2xl flex items-center justify-center text-sm" style={{background:"var(--bg)", color:"var(--muted)"}}>No photos yet</div>
   );
+  
+  const handleLike = async () => {
+    if (hasLiked) return;
+    try {
+      await api.post(`/storefront/${slug}/items/${itemId}/like`);
+      setLikes(likes + 1);
+      setHasLiked(true);
+    } catch(err) {
+      console.error("Like failed:", err);
+    }
+  };
+  
+  const handleComment = async (e) => {
+    e.preventDefault();
+    if (!commentText.trim() || !commentName.trim()) return;
+    
+    setSubmitting(true);
+    try {
+      const { data } = await api.post(`/storefront/${slug}/items/${itemId}/comment`, {
+        name: commentName,
+        text: commentText
+      });
+      setComments([...comments, data.comment]);
+      setCommentText("");
+      setShowComments(true);
+    } catch(err) {
+      alert(errMsg(err));
+    } finally {
+      setSubmitting(false);
+    }
+  };
+  
+  const handleZoomIn = () => setZoom(z => Math.min(z + 0.5, 3));
+  const handleZoomOut = () => setZoom(z => Math.max(z - 0.5, 1));
+  
   return (
     <>
-      <div className="relative rounded-2xl overflow-hidden aspect-video cursor-pointer" onClick={() => setLightbox(true)}>
-        <img src={photos[idx]} alt={title} className="w-full h-full object-cover transition-all duration-300"/>
-        {photos.length > 1 && (
-          <>
-            <button onClick={(e) => { e.stopPropagation(); setIdx((i) => (i-1+photos.length)%photos.length); }}
-              className="absolute left-2 top-1/2 -translate-y-1/2 h-8 w-8 rounded-full bg-bark/70 text-white flex items-center justify-center">‹</button>
-            <button onClick={(e) => { e.stopPropagation(); setIdx((i) => (i+1)%photos.length); }}
-              className="absolute right-2 top-1/2 -translate-y-1/2 h-8 w-8 rounded-full bg-bark/70 text-white flex items-center justify-center">›</button>
-            <div className="absolute bottom-2 left-1/2 -translate-x-1/2 flex gap-1">
-              {photos.map((_,i) => <span key={i} className={`h-1.5 w-1.5 rounded-full ${i===idx?"bg-white":"bg-white/40"}`}/>)}
-            </div>
-          </>
+      <div className="space-y-3">
+        {/* Main photo with carousel */}
+        <div className="relative rounded-2xl overflow-hidden aspect-video cursor-pointer" onClick={() => setLightbox(true)}>
+          <img src={photos[idx]} alt={title} className="w-full h-full object-cover transition-all duration-300"/>
+          {photos.length > 1 && (
+            <>
+              <button onClick={(e) => { e.stopPropagation(); setIdx((i) => (i-1+photos.length)%photos.length); }}
+                className="absolute left-2 top-1/2 -translate-y-1/2 h-10 w-10 rounded-full bg-black/60 hover:bg-black/80 text-white flex items-center justify-center text-xl font-bold transition-all">‹</button>
+              <button onClick={(e) => { e.stopPropagation(); setIdx((i) => (i+1)%photos.length); }}
+                className="absolute right-2 top-1/2 -translate-y-1/2 h-10 w-10 rounded-full bg-black/60 hover:bg-black/80 text-white flex items-center justify-center text-xl font-bold transition-all">›</button>
+              <div className="absolute bottom-3 left-1/2 -translate-x-1/2 flex gap-1.5">
+                {photos.map((_,i) => <span key={i} className={`h-2 w-2 rounded-full transition-all ${i===idx?"bg-white w-4":"bg-white/50"}`}/>)}
+              </div>
+            </>
+          )}
+          <div className="absolute top-3 left-3 bg-black/70 backdrop-blur-sm text-white text-xs px-3 py-1.5 rounded-full font-medium">
+            {idx + 1} / {photos.length}
+          </div>
+          <div className="absolute top-3 right-3 bg-black/70 backdrop-blur-sm text-white text-xs px-3 py-1.5 rounded-full">
+            🔍 Tap to enlarge
+          </div>
+        </div>
+        
+        {/* Social actions - Facebook style */}
+        <div className="flex items-center justify-between px-1">
+          <div className="flex items-center gap-4">
+            <button 
+              onClick={handleLike}
+              disabled={hasLiked}
+              className={`flex items-center gap-2 transition-all ${hasLiked ? 'text-terracotta' : 'text-muted hover:text-terracotta'}`}
+            >
+              <span className="text-2xl">{hasLiked ? '❤️' : '🤍'}</span>
+              <span className="text-sm font-semibold">{likes} {likes === 1 ? 'Like' : 'Likes'}</span>
+            </button>
+            <button 
+              onClick={() => setShowComments(!showComments)}
+              className="flex items-center gap-2 text-muted hover:text-bark transition-all"
+            >
+              <span className="text-2xl">💬</span>
+              <span className="text-sm font-semibold">{comments.length} {comments.length === 1 ? 'Comment' : 'Comments'}</span>
+            </button>
+            <button 
+              onClick={() => {
+                const url = `${window.location.origin}/s/${slug}`;
+                if (navigator.share) {
+                  navigator.share({ title, url });
+                } else {
+                  navigator.clipboard.writeText(url);
+                  alert('Link copied to clipboard!');
+                }
+              }}
+              className="flex items-center gap-2 text-muted hover:text-bark transition-all"
+            >
+              <span className="text-2xl">📤</span>
+              <span className="text-sm font-semibold">Share</span>
+            </button>
+          </div>
+        </div>
+        
+        {/* Comments section */}
+        {showComments && (
+          <div className="border-t pt-3 space-y-3" style={{borderColor:"var(--border)"}}>
+            {/* Existing comments */}
+            {comments.length > 0 && (
+              <div className="space-y-2 max-h-60 overflow-y-auto">
+                {comments.map((comment, i) => (
+                  <div key={i} className="flex gap-2">
+                    <div className="h-8 w-8 rounded-full bg-terracotta/20 flex items-center justify-center text-xs font-bold shrink-0">
+                      {comment.name?.[0]?.toUpperCase() || '?'}
+                    </div>
+                    <div className="flex-1 bg-sand/30 dark:bg-white/5 rounded-2xl px-3 py-2">
+                      <p className="text-sm font-semibold" style={{color:"var(--ink)"}}>{comment.name}</p>
+                      <p className="text-sm mt-0.5" style={{color:"var(--muted)"}}>{comment.text}</p>
+                      {comment.created_at && (
+                        <p className="text-xs mt-1 opacity-60" style={{color:"var(--muted)"}}>
+                          {new Date(comment.created_at).toLocaleDateString()}
+                        </p>
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+            
+            {/* Add comment form */}
+            <form onSubmit={handleComment} className="space-y-2">
+              <div className="flex gap-2">
+                <input 
+                  type="text"
+                  placeholder="Your name"
+                  value={commentName}
+                  onChange={(e) => setCommentName(e.target.value)}
+                  className="input flex-1"
+                  required
+                />
+              </div>
+              <div className="flex gap-2">
+                <input 
+                  type="text"
+                  placeholder="Write a comment..."
+                  value={commentText}
+                  onChange={(e) => setCommentText(e.target.value)}
+                  className="input flex-1"
+                  required
+                />
+                <button 
+                  type="submit"
+                  disabled={submitting || !commentText.trim() || !commentName.trim()}
+                  className="btn-primary px-4 whitespace-nowrap disabled:opacity-50"
+                >
+                  {submitting ? '...' : 'Post'}
+                </button>
+              </div>
+            </form>
+          </div>
         )}
-        <div className="absolute top-2 right-2 bg-bark/60 text-white text-xs px-2 py-0.5 rounded-full">🔍 Tap to zoom</div>
       </div>
+
+      {/* Fullscreen lightbox */}
       {lightbox && (
-        <div className="fixed inset-0 bg-bark/95 z-50 flex items-center justify-center p-4" onClick={() => setLightbox(false)}>
-          <img src={photos[idx]} className="max-h-[90vh] max-w-[90vw] rounded-2xl object-contain"/>
+        <div className="fixed inset-0 bg-black z-50 flex items-center justify-center" onClick={() => { setLightbox(false); setZoom(1); }}>
+          <div 
+            className="relative w-full h-full overflow-auto flex items-center justify-center p-4"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <img 
+              src={photos[idx]} 
+              alt={title}
+              className="object-contain transition-transform duration-200"
+              style={{
+                transform: `scale(${zoom})`,
+                maxWidth: zoom === 1 ? '100%' : 'none',
+                maxHeight: zoom === 1 ? '100%' : 'none',
+              }}
+            />
+          </div>
+          
+          {/* Zoom controls */}
+          <div className="fixed top-4 left-1/2 -translate-x-1/2 flex items-center gap-2 bg-white/90 backdrop-blur-sm rounded-full px-4 py-2 shadow-lg z-10">
+            <button
+              onClick={(e) => { e.stopPropagation(); handleZoomOut(); }}
+              disabled={zoom <= 1}
+              className="h-10 w-10 rounded-full bg-bark text-white text-xl font-bold disabled:opacity-30"
+            >−</button>
+            <span className="text-sm font-bold text-bark min-w-[60px] text-center">{Math.round(zoom * 100)}%</span>
+            <button
+              onClick={(e) => { e.stopPropagation(); handleZoomIn(); }}
+              disabled={zoom >= 3}
+              className="h-10 w-10 rounded-full bg-bark text-white text-xl font-bold disabled:opacity-30"
+            >+</button>
+          </div>
+          
+          {/* Close button */}
+          <button
+            onClick={() => { setLightbox(false); setZoom(1); }}
+            className="fixed top-4 right-4 h-12 w-12 rounded-full bg-white text-bark text-2xl font-bold shadow-lg z-10"
+          >✕</button>
+          
+          {/* Navigation */}
+          {photos.length > 1 && (
+            <>
+              <button
+                onClick={(e) => { e.stopPropagation(); setIdx((i) => (i-1+photos.length)%photos.length); setZoom(1); }}
+                className="fixed left-4 top-1/2 -translate-y-1/2 h-14 w-14 rounded-full bg-white text-bark text-3xl font-bold shadow-lg z-10"
+              >‹</button>
+              <button
+                onClick={(e) => { e.stopPropagation(); setIdx((i) => (i+1)%photos.length); setZoom(1); }}
+                className="fixed right-4 top-1/2 -translate-y-1/2 h-14 w-14 rounded-full bg-white text-bark text-3xl font-bold shadow-lg z-10"
+              >›</button>
+            </>
+          )}
         </div>
       )}
     </>
@@ -237,7 +434,14 @@ export default function Storefront() {
             <div className="grid sm:grid-cols-2 gap-5">
               {available.map((item) => (
                 <div key={item.id} className="card space-y-3">
-                  <PhotoCarousel photos={item.photos} title={item.title}/>
+                  <PhotoCarousel 
+                    photos={item.photos} 
+                    title={item.title}
+                    itemId={item.id}
+                    slug={slug}
+                    initialLikes={item.likes || 0}
+                    initialComments={item.comments || []}
+                  />
                   <div className="flex items-start justify-between gap-2">
                     <div>
                       <p className="font-semibold" style={{color:"var(--ink)"}}>{item.title}</p>
@@ -263,7 +467,14 @@ export default function Storefront() {
             <div className="grid sm:grid-cols-2 gap-4">
               {inProgress.map((item) => (
                 <div key={item.id} className="card opacity-80 space-y-3">
-                  <PhotoCarousel photos={item.photos} title={item.title}/>
+                  <PhotoCarousel 
+                    photos={item.photos} 
+                    title={item.title}
+                    itemId={item.id}
+                    slug={slug}
+                    initialLikes={item.likes || 0}
+                    initialComments={item.comments || []}
+                  />
                   <p className="font-semibold" style={{color:"var(--ink)"}}>{item.title}</p>
                   {item.description && <p className="text-xs" style={{color:"var(--muted)"}}>{item.description}</p>}
                   <div className="flex items-center justify-between">
@@ -284,7 +495,14 @@ export default function Storefront() {
             <div className="grid sm:grid-cols-3 gap-4">
               {past.map((item) => (
                 <div key={item.id} className="card space-y-2">
-                  <PhotoCarousel photos={item.photos} title={item.title}/>
+                  <PhotoCarousel 
+                    photos={item.photos} 
+                    title={item.title}
+                    itemId={item.id}
+                    slug={slug}
+                    initialLikes={item.likes || 0}
+                    initialComments={item.comments || []}
+                  />
                   <p className="font-semibold text-sm" style={{color:"var(--ink)"}}>{item.title}</p>
                   <div className="flex items-center justify-between">
                     <StatusPill status={item.status}/>

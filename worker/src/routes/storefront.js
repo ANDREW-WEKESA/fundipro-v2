@@ -203,8 +203,13 @@ export async function handleStorefront(request, env, path) {
     await env.DB.prepare("UPDATE users SET views = views + 1 WHERE id = ?").bind(user.id).run();
     const tier = TIERS[user.tier] || TIERS.free;
     return json({
-      profile: { id: user.id, name: user.name, slug: user.slug, trade: user.trade, location: user.location, bio: user.bio, whatsapp: user.whatsapp, photo_url: user.photo_url, verified: tier.storefrontPublic, tier: user.tier },
-      items: items.map(i => ({ ...i, photos: parsePhotos(i.photos) })),
+      profile: { id: user.id, name: user.name, slug: user.slug, trade: user.trade, location: user.location, bio: user.bio, whatsapp: user.whatsapp, photo_url: user.photo_url, verified: tier.storefrontPublic, tier: user.tier, till_number: user.till_number },
+      items: items.map(i => ({ 
+        ...i, 
+        photos: parsePhotos(i.photos),
+        likes: i.likes || 0,
+        comments: i.comments ? JSON.parse(i.comments) : []
+      })),
       reviews, avg_rating: avg,
     });
   }
@@ -247,6 +252,64 @@ export async function handleStorefront(request, env, path) {
       await env.DB.prepare("UPDATE storefront_items SET status = 'reserved' WHERE id = ?").bind(product.id).run();
     }
     return json({ ok: true, message: "Order sent!" }, 201);
+  }
+
+  // POST /api/storefront/:slug/items/:itemId/like
+  const likeMatch = path.match(/^\/api\/storefront\/([^/]+)\/items\/([^/]+)\/like$/);
+  if (likeMatch && method === "POST") {
+    const slug = likeMatch[1];
+    const itemId = likeMatch[2];
+    
+    const user = await env.DB.prepare("SELECT * FROM users WHERE slug = ?").bind(slug).first();
+    if (!user) return json({ error: "Storefront not found." }, 404);
+    
+    const item = await env.DB.prepare("SELECT * FROM storefront_items WHERE id = ? AND user_id = ?").bind(itemId, user.id).first();
+    if (!item) return json({ error: "Item not found." }, 404);
+    
+    // Increment likes count
+    await env.DB.prepare("UPDATE storefront_items SET likes = likes + 1 WHERE id = ?").bind(itemId).run();
+    
+    return json({ ok: true, likes: (item.likes || 0) + 1 });
+  }
+
+  // POST /api/storefront/:slug/items/:itemId/comment
+  const commentMatch = path.match(/^\/api\/storefront\/([^/]+)\/items\/([^/]+)\/comment$/);
+  if (commentMatch && method === "POST") {
+    const slug = commentMatch[1];
+    const itemId = commentMatch[2];
+    
+    const user = await env.DB.prepare("SELECT * FROM users WHERE slug = ?").bind(slug).first();
+    if (!user) return json({ error: "Storefront not found." }, 404);
+    
+    const item = await env.DB.prepare("SELECT * FROM storefront_items WHERE id = ? AND user_id = ?").bind(itemId, user.id).first();
+    if (!item) return json({ error: "Item not found." }, 404);
+    
+    const { name, text } = await request.json();
+    if (!name || !text) return json({ error: "Name and comment required." }, 400);
+    
+    const commentId = nanoid();
+    const comment = {
+      id: commentId,
+      name: name.trim(),
+      text: text.trim(),
+      created_at: new Date().toISOString()
+    };
+    
+    // Get existing comments
+    let comments = [];
+    try {
+      comments = item.comments ? JSON.parse(item.comments) : [];
+    } catch (e) {
+      comments = [];
+    }
+    
+    comments.push(comment);
+    
+    // Update item with new comment
+    await env.DB.prepare("UPDATE storefront_items SET comments = ? WHERE id = ?")
+      .bind(JSON.stringify(comments), itemId).run();
+    
+    return json({ ok: true, comment }, 201);
   }
 
   return json({ error: "Not found." }, 404);
