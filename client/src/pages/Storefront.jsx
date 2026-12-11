@@ -510,13 +510,63 @@ export default function Storefront() {
           </div>
         )}
 
-        {/* Available products */}
+        {/* Available products - Facebook-style feed */}
         {available.length > 0 && (
           <section>
             <h2 className="font-display text-xl font-bold mb-4" style={{color:"var(--ink)"}}>Available now — order today</h2>
-            <div className="grid sm:grid-cols-2 gap-5">
+            <div className="space-y-4">
               {available.map((item) => (
-                <div key={item.id} className="card space-y-3">
+                <div key={item.id} className="bg-white dark:bg-bark rounded-2xl shadow-md overflow-hidden border border-gray-200 dark:border-white/10">
+                  {/* Post Header - Like Facebook */}
+                  <div className="flex items-center gap-3 px-4 py-3 border-b border-gray-100 dark:border-white/5">
+                    {profile.photo_url ? (
+                      <img 
+                        src={profile.photo_url} 
+                        alt={profile.name}
+                        className="h-10 w-10 rounded-full object-cover"
+                      />
+                    ) : (
+                      <div className="h-10 w-10 rounded-full bg-terracotta flex items-center justify-center font-bold text-white text-sm">
+                        {profile.name?.[0]||"F"}
+                      </div>
+                    )}
+                    <div className="flex-1">
+                      <p className="font-semibold text-sm" style={{color:"var(--ink)"}}>{profile.name}</p>
+                      <p className="text-xs" style={{color:"var(--muted)"}}>
+                        {new Date(item.created_at).toLocaleDateString('en-KE', { 
+                          month: 'short', 
+                          day: 'numeric',
+                          hour: '2-digit',
+                          minute: '2-digit'
+                        })}
+                      </p>
+                    </div>
+                    <button className="text-muted hover:bg-gray-100 dark:hover:bg-white/10 rounded-full p-2">
+                      <span className="text-xl">•••</span>
+                    </button>
+                  </div>
+                  
+                  {/* Post Content */}
+                  <div className="px-4 py-3">
+                    <p className="font-semibold text-base mb-1" style={{color:"var(--ink)"}}>{item.title}</p>
+                    {item.description && (
+                      <p className="text-sm mb-3" style={{color:"var(--muted)"}}>{item.description}</p>
+                    )}
+                    <div className="flex gap-3 mb-3 text-sm flex-wrap">
+                      {item.cash_price > 0 && (
+                        <span className="bg-terracotta/10 text-terracotta px-3 py-1 rounded-full font-bold">
+                          KES {item.cash_price.toLocaleString()} cash
+                        </span>
+                      )}
+                      {item.hp_price > 0 && (
+                        <span className="bg-blue-50 text-blue-700 px-3 py-1 rounded-full font-semibold">
+                          KES {item.hp_price.toLocaleString()} HP
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                  
+                  {/* Photo Carousel */}
                   <PhotoCarousel 
                     photos={item.photos} 
                     title={item.title}
@@ -525,31 +575,58 @@ export default function Storefront() {
                     initialLikes={item.likes || 0}
                     initialComments={item.comments || []}
                   />
-                  <div className="flex items-start justify-between gap-2">
-                    <div>
-                      <p className="font-semibold" style={{color:"var(--ink)"}}>{item.title}</p>
-                      {item.description && <p className="text-xs mt-0.5" style={{color:"var(--muted)"}}>{item.description}</p>}
-                      <div className="flex gap-3 mt-2 text-sm flex-wrap">
-                        {item.cash_price > 0 && <span className="font-bold text-terracotta">KES {item.cash_price.toLocaleString()} cash</span>}
-                        {item.hp_price > 0 && <span style={{color:"var(--muted)"}}>KES {item.hp_price.toLocaleString()} HP</span>}
-                      </div>
-                    </div>
+                  
+                  {/* Order Button */}
+                  <div className="px-4 pb-4">
+                    <button 
+                      onClick={() => setOrderProduct(item)} 
+                      className="w-full bg-terracotta hover:bg-terracotta-dark text-white font-semibold py-2.5 px-4 rounded-lg transition-colors mt-3"
+                    >
+                      🛒 Order this item
+                    </button>
                   </div>
-                  <button onClick={() => setOrderProduct(item)} className="btn-primary w-full">Order this item</button>
                 </div>
               ))}
             </div>
           </section>
         )}
 
-        {/* In progress */}
+        {/* In progress - Facebook-style */}
         {inProgress.length > 0 && (
           <section>
             <h2 className="font-display text-xl font-bold mb-1" style={{color:"var(--ink)"}}>Coming soon 🔨</h2>
             <p className="text-sm mb-4" style={{color:"var(--muted)"}}>These items are still being built. You can request one like them.</p>
-            <div className="grid sm:grid-cols-2 gap-4">
+            <div className="space-y-4">
               {inProgress.map((item) => (
-                <div key={item.id} className="card opacity-80 space-y-3">
+                <div key={item.id} className="bg-white dark:bg-bark rounded-2xl shadow-md overflow-hidden border border-gray-200 dark:border-white/10 opacity-90">
+                  {/* Post Header */}
+                  <div className="flex items-center gap-3 px-4 py-3 border-b border-gray-100 dark:border-white/5">
+                    {profile.photo_url ? (
+                      <img src={profile.photo_url} alt={profile.name} className="h-10 w-10 rounded-full object-cover"/>
+                    ) : (
+                      <div className="h-10 w-10 rounded-full bg-terracotta flex items-center justify-center font-bold text-white text-sm">
+                        {profile.name?.[0]||"F"}
+                      </div>
+                    )}
+                    <div className="flex-1">
+                      <p className="font-semibold text-sm" style={{color:"var(--ink)"}}>{profile.name}</p>
+                      <div className="flex items-center gap-2">
+                        <StatusPill status="in_progress"/>
+                        <span className="text-xs" style={{color:"var(--muted)"}}>•</span>
+                        <span className="text-xs" style={{color:"var(--muted)"}}>
+                          {new Date(item.created_at).toLocaleDateString('en-KE', { month: 'short', day: 'numeric' })}
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                  
+                  {/* Content */}
+                  <div className="px-4 py-3">
+                    <p className="font-semibold" style={{color:"var(--ink)"}}>{item.title}</p>
+                    {item.description && <p className="text-sm mt-1" style={{color:"var(--muted)"}}>{item.description}</p>}
+                  </div>
+                  
+                  {/* Photos */}
                   <PhotoCarousel 
                     photos={item.photos} 
                     title={item.title}
@@ -558,11 +635,12 @@ export default function Storefront() {
                     initialLikes={item.likes || 0}
                     initialComments={item.comments || []}
                   />
-                  <p className="font-semibold" style={{color:"var(--ink)"}}>{item.title}</p>
-                  {item.description && <p className="text-xs" style={{color:"var(--muted)"}}>{item.description}</p>}
-                  <div className="flex items-center justify-between">
-                    <StatusPill status="in_progress"/>
-                    <button onClick={() => setOrderProduct(null)} className="btn-secondary text-xs">Request similar</button>
+                  
+                  {/* Action */}
+                  <div className="px-4 pb-4 pt-3">
+                    <button onClick={() => setOrderProduct(null)} className="text-terracotta font-semibold text-sm hover:underline">
+                      💬 Request something similar
+                    </button>
                   </div>
                 </div>
               ))}
@@ -570,26 +648,30 @@ export default function Storefront() {
           </section>
         )}
 
-        {/* Past work / history */}
+        {/* Past work / history - Facebook grid style */}
         {past.length > 0 && (
           <section>
             <h2 className="font-display text-xl font-bold mb-1" style={{color:"var(--ink)"}}>Product history</h2>
             <p className="text-sm mb-4" style={{color:"var(--muted)"}}>These have been sold or reserved — request something similar anytime.</p>
-            <div className="grid sm:grid-cols-3 gap-4">
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
               {past.map((item) => (
-                <div key={item.id} className="card space-y-2">
-                  <PhotoCarousel 
-                    photos={item.photos} 
-                    title={item.title}
-                    itemId={item.id}
-                    slug={slug}
-                    initialLikes={item.likes || 0}
-                    initialComments={item.comments || []}
-                  />
-                  <p className="font-semibold text-sm" style={{color:"var(--ink)"}}>{item.title}</p>
-                  <div className="flex items-center justify-between">
+                <div key={item.id} className="relative group cursor-pointer" onClick={() => setOrderProduct(null)}>
+                  <div className="aspect-square rounded-lg overflow-hidden bg-gray-100">
+                    {item.photos && item.photos.length > 0 ? (
+                      <img 
+                        src={item.photos[0]} 
+                        alt={item.title}
+                        className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                      />
+                    ) : (
+                      <div className="w-full h-full flex items-center justify-center text-muted">
+                        No photo
+                      </div>
+                    )}
+                  </div>
+                  <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/20 to-transparent opacity-0 group-hover:opacity-100 transition-opacity rounded-lg flex flex-col justify-end p-3">
+                    <p className="text-white font-semibold text-sm">{item.title}</p>
                     <StatusPill status={item.status}/>
-                    <button onClick={() => setOrderProduct(null)} className="text-xs text-terracotta underline">Order similar</button>
                   </div>
                 </div>
               ))}
