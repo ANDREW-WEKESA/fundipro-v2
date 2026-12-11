@@ -23,8 +23,9 @@ export default {
         bad: "#9E3B3B",
       },
       fontFamily: {
-        display: ["Cambria", "Georgia", "serif"],
-        body: ["Calibri", "Segoe UI", "sans-serif"],
+        display: ["Poppins", "system-ui", "sans-serif"],
+        body: ["Inter", "system-ui", "sans-serif"],
+        sans: ["Inter", "system-ui", "sans-serif"],
       },
       boxShadow: {
         card: "0 8px 24px -8px rgba(58, 46, 42, 0.18)",

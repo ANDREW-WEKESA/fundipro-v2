@@ -20,10 +20,18 @@
   --sidebar: #111110;
 }
 
-body { background: var(--bg); color: var(--ink); transition: background 0.25s, color 0.25s; }
+body { 
+  background: var(--bg); 
+  color: var(--ink); 
+  font-family: 'Inter', system-ui, sans-serif;
+  transition: background 0.25s, color 0.25s; 
+}
 
 @layer base {
-  h1,h2,h3 { font-family: theme(fontFamily.display); }
+  h1,h2,h3,h4,h5,h6 { 
+    font-family: 'Poppins', system-ui, sans-serif; 
+    font-weight: 700;
+  }
   :focus-visible { outline: 2px solid #B85042; outline-offset: 2px; }
 }
 

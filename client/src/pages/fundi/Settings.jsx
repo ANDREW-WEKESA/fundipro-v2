@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useRef } from "react";
 import FundiLayout from "./FundiLayout";
 import { Banner } from "../../components/ui";
 import { useAuth } from "../../context/AuthContext";
@@ -61,13 +61,50 @@ export default function Settings() {
   const [pwForm, setPwForm] = useState({ current_password:"", new_password:"", confirm:"" });
   const [pwError, setPwError] = useState("");
   const [pwSuccess, setPwSuccess] = useState(false);
-  const [profileForm, setProfileForm] = useState({ name: user?.name || "", trade: user?.trade || "", location: user?.location || "" });
+  const [profileForm, setProfileForm] = useState({ name: user?.name || "", trade: user?.trade || "", location: user?.location || "", photo_url: user?.photo_url || "" });
   const [profileSuccess, setProfileSuccess] = useState(false);
   const [profileError, setProfileError] = useState("");
+  const [uploadingPhoto, setUploadingPhoto] = useState(false);
+  const fileInputRef = useRef(null);
+
+  function handlePhotoUpload(e) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    
+    // Check file size (max 5MB)
+    if (file.size > 5 * 1024 * 1024) {
+      setProfileError("Photo must be under 5MB");
+      return;
+    }
+    
+    // Check file type
+    if (!file.type.startsWith('image/')) {
+      setProfileError("Please upload an image file");
+      return;
+    }
+    
+    setUploadingPhoto(true);
+    setProfileError("");
+    
+    const reader = new FileReader();
+    reader.onload = (event) => {
+      setProfileForm((f) => ({ ...f, photo_url: event.target.result }));
+      setUploadingPhoto(false);
+    };
+    reader.onerror = () => {
+      setProfileError("Failed to read image file");
+      setUploadingPhoto(false);
+    };
+    reader.readAsDataURL(file);
+  }
 
   async function saveProfile(e) {
     e.preventDefault(); setProfileError(""); setProfileSuccess(false);
-    try { await api.patch("/storefront/me/profile", profileForm); await refreshMe(); setProfileSuccess(true); }
+    try { 
+      await api.patch("/storefront/me/profile", profileForm); 
+      await refreshMe(); 
+      setProfileSuccess(true); 
+    }
     catch(err) { setProfileError(errMsg(err)); }
   }
 
@@ -88,7 +125,59 @@ export default function Settings() {
           <h2 className="section-title">Profile</h2>
           {profileError && <Banner kind="error">{profileError}</Banner>}
           {profileSuccess && <Banner kind="success">Profile updated.</Banner>}
-          <form onSubmit={saveProfile} className="space-y-3">
+          <form onSubmit={saveProfile} className="space-y-4">
+            {/* Profile Photo */}
+            <div>
+              <label className="label">Profile Photo</label>
+              <div className="flex items-center gap-4">
+                <div className="relative">
+                  {profileForm.photo_url ? (
+                    <img 
+                      src={profileForm.photo_url} 
+                      alt="Profile" 
+                      className="h-24 w-24 rounded-full object-cover border-4 border-terracotta/20"
+                    />
+                  ) : (
+                    <div className="h-24 w-24 rounded-full bg-terracotta/20 flex items-center justify-center text-3xl font-bold text-terracotta">
+                      {user?.name?.[0]?.toUpperCase() || 'F'}
+                    </div>
+                  )}
+                  {uploadingPhoto && (
+                    <div className="absolute inset-0 rounded-full bg-black/50 flex items-center justify-center">
+                      <span className="text-white text-xs">Loading...</span>
+                    </div>
+                  )}
+                </div>
+                <div className="flex flex-col gap-2">
+                  <input 
+                    ref={fileInputRef}
+                    type="file" 
+                    accept="image/*" 
+                    onChange={handlePhotoUpload}
+                    className="hidden"
+                  />
+                  <button 
+                    type="button"
+                    onClick={() => fileInputRef.current?.click()}
+                    className="btn-secondary text-sm"
+                    disabled={uploadingPhoto}
+                  >
+                    📷 {profileForm.photo_url ? 'Change Photo' : 'Upload Photo'}
+                  </button>
+                  {profileForm.photo_url && (
+                    <button 
+                      type="button"
+                      onClick={() => setProfileForm((f) => ({ ...f, photo_url: '' }))}
+                      className="text-xs text-bad hover:underline"
+                    >
+                      Remove photo
+                    </button>
+                  )}
+                  <p className="text-xs" style={{color:"var(--muted)"}}>Max 5MB • JPG, PNG, GIF</p>
+                </div>
+              </div>
+            </div>
+            
             <div className="grid sm:grid-cols-2 gap-3">
               <div><label className="label">Name</label><input className="input" value={profileForm.name} onChange={(e) => setProfileForm((f) => ({...f,name:e.target.value}))}/></div>
               <div><label className="label">Trade</label><input className="input" value={profileForm.trade} onChange={(e) => setProfileForm((f) => ({...f,trade:e.target.value}))}/></div>

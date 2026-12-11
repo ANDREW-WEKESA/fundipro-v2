@@ -20,10 +20,43 @@ function PhotoCarousel({ photos, title, itemId, slug, initialLikes, initialComme
   const [commentName, setCommentName] = useState("");
   const [showComments, setShowComments] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [touchStart, setTouchStart] = useState(null);
+  const [touchEnd, setTouchEnd] = useState(null);
+  const [swiping, setSwiping] = useState(false);
   
   if (!photos || photos.length === 0) return (
     <div className="aspect-video rounded-2xl flex items-center justify-center text-sm" style={{background:"var(--bg)", color:"var(--muted)"}}>No photos yet</div>
   );
+  
+  // Minimum swipe distance (in px)
+  const minSwipeDistance = 50;
+  
+  const onTouchStart = (e) => {
+    setTouchEnd(null);
+    setTouchStart(e.targetTouches[0].clientX);
+    setSwiping(true);
+  };
+  
+  const onTouchMove = (e) => {
+    setTouchEnd(e.targetTouches[0].clientX);
+  };
+  
+  const onTouchEnd = () => {
+    if (!touchStart || !touchEnd) return;
+    
+    const distance = touchStart - touchEnd;
+    const isLeftSwipe = distance > minSwipeDistance;
+    const isRightSwipe = distance < -minSwipeDistance;
+    
+    if (isLeftSwipe && photos.length > 1) {
+      setIdx((i) => (i + 1) % photos.length);
+    }
+    if (isRightSwipe && photos.length > 1) {
+      setIdx((i) => (i - 1 + photos.length) % photos.length);
+    }
+    
+    setSwiping(false);
+  };
   
   const handleLike = async () => {
     if (hasLiked) return;
@@ -62,26 +95,66 @@ function PhotoCarousel({ photos, title, itemId, slug, initialLikes, initialComme
   return (
     <>
       <div className="space-y-3">
-        {/* Main photo with carousel */}
-        <div className="relative rounded-2xl overflow-hidden aspect-video cursor-pointer" onClick={() => setLightbox(true)}>
-          <img src={photos[idx]} alt={title} className="w-full h-full object-cover transition-all duration-300"/>
+        {/* Main photo with swipeable carousel */}
+        <div 
+          className="relative rounded-2xl overflow-hidden aspect-video cursor-pointer select-none"
+          onClick={() => setLightbox(true)}
+          onTouchStart={onTouchStart}
+          onTouchMove={onTouchMove}
+          onTouchEnd={onTouchEnd}
+          style={{ touchAction: 'pan-y' }}
+        >
+          <img 
+            src={photos[idx]} 
+            alt={title} 
+            className="w-full h-full object-cover transition-transform duration-300"
+            style={{
+              transform: swiping && touchEnd ? `translateX(${(touchEnd - touchStart) * 0.5}px)` : 'none'
+            }}
+            draggable="false"
+          />
+          
           {photos.length > 1 && (
             <>
-              <button onClick={(e) => { e.stopPropagation(); setIdx((i) => (i-1+photos.length)%photos.length); }}
-                className="absolute left-2 top-1/2 -translate-y-1/2 h-10 w-10 rounded-full bg-black/60 hover:bg-black/80 text-white flex items-center justify-center text-xl font-bold transition-all">‹</button>
-              <button onClick={(e) => { e.stopPropagation(); setIdx((i) => (i+1)%photos.length); }}
-                className="absolute right-2 top-1/2 -translate-y-1/2 h-10 w-10 rounded-full bg-black/60 hover:bg-black/80 text-white flex items-center justify-center text-xl font-bold transition-all">›</button>
+              {/* Click navigation buttons - hidden on mobile */}
+              <button 
+                onClick={(e) => { e.stopPropagation(); setIdx((i) => (i-1+photos.length)%photos.length); }}
+                className="hidden sm:flex absolute left-2 top-1/2 -translate-y-1/2 h-10 w-10 rounded-full bg-black/60 hover:bg-black/80 text-white items-center justify-center text-xl font-bold transition-all"
+              >‹</button>
+              <button 
+                onClick={(e) => { e.stopPropagation(); setIdx((i) => (i+1)%photos.length); }}
+                className="hidden sm:flex absolute right-2 top-1/2 -translate-y-1/2 h-10 w-10 rounded-full bg-black/60 hover:bg-black/80 text-white items-center justify-center text-xl font-bold transition-all"
+              >›</button>
+              
+              {/* Dot indicators */}
               <div className="absolute bottom-3 left-1/2 -translate-x-1/2 flex gap-1.5">
-                {photos.map((_,i) => <span key={i} className={`h-2 w-2 rounded-full transition-all ${i===idx?"bg-white w-4":"bg-white/50"}`}/>)}
+                {photos.map((_,i) => (
+                  <button
+                    key={i}
+                    onClick={(e) => { e.stopPropagation(); setIdx(i); }}
+                    className={`h-2 rounded-full transition-all ${i===idx?"bg-white w-6":"bg-white/50 w-2"}`}
+                  />
+                ))}
               </div>
             </>
           )}
+          
           <div className="absolute top-3 left-3 bg-black/70 backdrop-blur-sm text-white text-xs px-3 py-1.5 rounded-full font-medium">
             {idx + 1} / {photos.length}
           </div>
-          <div className="absolute top-3 right-3 bg-black/70 backdrop-blur-sm text-white text-xs px-3 py-1.5 rounded-full">
-            🔍 Tap to enlarge
+          
+          <div className="absolute top-3 right-3 bg-black/70 backdrop-blur-sm text-white text-xs px-3 py-1.5 rounded-full flex items-center gap-1">
+            <span>🔍</span>
+            <span className="hidden sm:inline">Tap to enlarge</span>
+            <span className="sm:hidden">Tap</span>
           </div>
+          
+          {/* Swipe hint for mobile */}
+          {photos.length > 1 && (
+            <div className="sm:hidden absolute bottom-12 left-1/2 -translate-x-1/2 bg-black/70 backdrop-blur-sm text-white text-xs px-3 py-1 rounded-full">
+              👆 Swipe for more
+            </div>
+          )}
         </div>
         
         {/* Social actions - Facebook style */}
@@ -388,7 +461,17 @@ export default function Storefront() {
       {/* Hero */}
       <section className="bg-bark text-white">
         <div className="max-w-4xl mx-auto px-5 py-10 flex flex-col sm:flex-row sm:items-center gap-5">
-          <div className="h-20 w-20 rounded-full bg-terracotta flex items-center justify-center font-display text-3xl font-bold shrink-0">{profile.name?.[0]||"F"}</div>
+          {profile.photo_url ? (
+            <img 
+              src={profile.photo_url} 
+              alt={profile.name}
+              className="h-24 w-24 rounded-full object-cover border-4 border-terracotta shadow-lg shrink-0"
+            />
+          ) : (
+            <div className="h-24 w-24 rounded-full bg-terracotta flex items-center justify-center font-display text-4xl font-bold shrink-0 shadow-lg">
+              {profile.name?.[0]||"F"}
+            </div>
+          )}
           <div className="flex-1">
             <div className="flex items-center gap-2 flex-wrap">
               <h1 className="font-display text-2xl font-bold">{profile.name}</h1>
